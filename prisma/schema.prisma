@@ -16,6 +16,29 @@ enum Role {
   ADMIN
 }
 
+enum Level {
+  DEBUTANT
+  INTERMEDIAIRE
+  AVANCE
+}
+
+enum CourseStatus {
+  BROUILLON
+  PUBLIE
+}
+
+enum ChapterType {
+  VIDEO
+  TEXTE
+}
+
+enum QuestionType {
+  QCM_SIMPLE
+  QCM_MULTIPLE
+}
+
+// ─── Utilisateurs ────────────────────────────────────────────────────────────
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -26,5 +49,164 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // Relations
+  coursesCreated Course[]     @relation("InstructorCourses")
+  enrollments    Enrollment[]
+  progresses     Progress[]
+  quizAttempts   QuizAttempt[]
+
   @@map("users")
+}
+
+// ─── Cours & chapitres ────────────────────────────────────────────────────────
+
+model Course {
+  id               String       @id @default(uuid())
+  title            String
+  shortDescription String
+  description      String
+  category         String
+  level            Level        @default(DEBUTANT)
+  thumbnailUrl     String?
+  status           CourseStatus @default(BROUILLON)
+  objectives       String[]
+  prerequisites    String[]
+  instructorId     String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  instructor  User         @relation("InstructorCourses", fields: [instructorId], references: [id])
+  chapters    Chapter[]
+  enrollments Enrollment[]
+  reviews     Review[]
+  quiz        Quiz?
+
+  @@map("courses")
+}
+
+model Chapter {
+  id       String      @id @default(uuid())
+  title    String
+  type     ChapterType @default(VIDEO)
+  /// URL vidéo ou contenu texte HTML
+  content  String
+  order    Int
+  courseId String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progresses Progress[]
+  quiz       Quiz?
+
+  @@unique([courseId, order])
+  @@map("chapters")
+}
+
+// ─── Inscriptions & progression ──────────────────────────────────────────────
+
+model Enrollment {
+  id         String   @id @default(uuid())
+  userId     String
+  courseId   String
+  enrolledAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("enrollments")
+}
+
+model Progress {
+  id          String   @id @default(uuid())
+  userId      String
+  chapterId   String
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id])
+  chapter Chapter @relation(fields: [chapterId], references: [id])
+
+  @@unique([userId, chapterId])
+  @@map("progresses")
+}
+
+// ─── Quiz ─────────────────────────────────────────────────────────────────────
+
+model Quiz {
+  id             String   @id @default(uuid())
+  title          String
+  passingScore   Int      @default(60) // pourcentage requis
+  courseId       String?  @unique
+  chapterId      String?  @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  course    Course?      @relation(fields: [courseId], references: [id])
+  chapter   Chapter?     @relation(fields: [chapterId], references: [id])
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model Question {
+  id       String       @id @default(uuid())
+  quizId   String
+  text     String
+  type     QuestionType @default(QCM_SIMPLE)
+  order    Int
+  imageUrl String?
+
+  quiz    Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options Option[]
+
+  @@unique([quizId, order])
+  @@map("questions")
+}
+
+model Option {
+  id         String  @id @default(uuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+  order      Int
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("options")
+}
+
+model QuizAttempt {
+  id        String   @id @default(uuid())
+  userId    String
+  quizId    String
+  score     Int
+  passed    Boolean
+  answers   Json     // { questionId: string, selectedOptionIds: string[] }[]
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  quiz Quiz @relation(fields: [quizId], references: [id])
+
+  @@map("quiz_attempts")
+}
+
+// ─── Avis ─────────────────────────────────────────────────────────────────────
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  courseId  String
+  rating    Int      // 1–5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("reviews")
 }
