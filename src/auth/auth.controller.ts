@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
@@ -22,6 +24,7 @@ export class AuthController {
   /** Create a new account and return access + refresh tokens */
   @Post('signup')
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
   signup(@Body() dto: SignupDto) {
     return this.authService.signup(dto);
   }
@@ -29,6 +32,7 @@ export class AuthController {
   /** Authenticate and return access + refresh tokens */
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -61,5 +65,17 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.email);
+  }
+
+  /** Return the authenticated user's profile (id, email, role) */
+  @UseGuards(JwtGuard)
+  @Get('me')
+  @HttpCode(HttpStatus.OK)
+  me(
+    @GetUser('id') id: string,
+    @GetUser('email') email: string,
+    @GetUser('role') role: Role,
+  ) {
+    return { success: true, data: { id, email, role } };
   }
 }

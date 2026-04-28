@@ -54,6 +54,7 @@ model User {
   enrollments    Enrollment[]
   progresses     Progress[]
   quizAttempts   QuizAttempt[]
+  reviews        Review[]
 
   @@map("users")
 }
@@ -91,6 +92,7 @@ model Chapter {
   /// URL vidéo ou contenu texte HTML
   content  String
   order    Int
+  durationMinutes Int @default(0)
   courseId String
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -205,7 +207,8 @@ model Review {
   comment   String?
   createdAt DateTime @default(now())
 
-  course Course @relation(fields: [courseId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
   @@map("reviews")
