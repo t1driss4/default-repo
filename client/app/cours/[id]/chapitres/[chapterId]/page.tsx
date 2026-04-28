@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import DOMPurify from 'dompurify';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { useCourseDetail } from '@/hooks/useCourseDetail';
@@ -19,6 +20,24 @@ export default function ChapterPage() {
   const { data: course, isLoading: courseLoading } = useCourseDetail(courseId);
   const { data: chapter, isLoading: chapterLoading } = useChapter(courseId, chapterId);
   const { mutate: markProgress, isPending: isMarkingProgress } = useProgress();
+
+  // Hooks must be called unconditionally before any early returns
+  const safeContentHtml = useMemo(() => {
+    if (!chapter?.contentHtml) return '';
+    return DOMPurify.sanitize(chapter.contentHtml);
+  }, [chapter?.contentHtml]);
+
+  const safeVideoUrl = useMemo(() => {
+    if (!chapter?.contentUrl) return '';
+    try {
+      const url = new URL(chapter.contentUrl);
+      return url.protocol === 'https:' || url.protocol === 'http:'
+        ? chapter.contentUrl
+        : '';
+    } catch {
+      return '';
+    }
+  }, [chapter?.contentUrl]);
 
   if (!isAuthenticated) {
     return (
@@ -133,22 +152,22 @@ export default function ChapterPage() {
               <p className="text-slate-600 mb-6">{chapter.description}</p>
 
               {/* Content */}
-              {chapter.type === 'VIDEO' && chapter.contentUrl && (
+              {chapter.type === 'VIDEO' && safeVideoUrl && (
                 <div className="mb-8 rounded-lg overflow-hidden">
                   <video
                     controls
                     className="w-full bg-black"
-                    src={chapter.contentUrl}
+                    src={safeVideoUrl}
                   >
                     Votre navigateur ne supporte pas la vidéo HTML5.
                   </video>
                 </div>
               )}
 
-              {chapter.type === 'TEXTE' && chapter.contentHtml && (
+              {chapter.type === 'TEXTE' && safeContentHtml && (
                 <div
                   className="mb-8 prose prose-slate max-w-none"
-                  dangerouslySetInnerHTML={{ __html: chapter.contentHtml }}
+                  dangerouslySetInnerHTML={{ __html: safeContentHtml }}
                 />
               )}
 

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 
@@ -14,6 +18,19 @@ export class ReviewsService {
 
     if (!course) {
       throw new NotFoundException('Course not found');
+    }
+
+    // Verify user is enrolled before allowing a review
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: { userId, courseId: dto.courseId },
+      },
+    });
+
+    if (!enrollment) {
+      throw new ForbiddenException(
+        'You must be enrolled to review this course',
+      );
     }
 
     // Upsert review

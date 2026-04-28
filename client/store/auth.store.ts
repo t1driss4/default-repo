@@ -11,6 +11,18 @@ interface AuthStore {
   logout: () => void;
 }
 
+const SESSION_COOKIE = 'auth-session';
+
+function setSessionCookie() {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${SESSION_COOKIE}=1; path=/; SameSite=Strict`;
+}
+
+function clearSessionCookie() {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Strict`;
+}
+
 export const useAuthStore = create<AuthStore>()(
   persist(
     (set) => ({
@@ -20,6 +32,7 @@ export const useAuthStore = create<AuthStore>()(
 
       login: (accessToken: string, refreshToken: string, user: User) => {
         setRefreshToken(refreshToken);
+        setSessionCookie();
         set({
           user,
           accessToken,
@@ -29,6 +42,7 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         clearAuthStorage();
+        clearSessionCookie();
         set({
           user: null,
           accessToken: null,
@@ -38,9 +52,9 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'auth-storage',
+      // Never persist the access token — keep it in memory only
       partialize: (state) => ({
         user: state.user,
-        accessToken: state.accessToken,
         isAuthenticated: state.isAuthenticated,
       }),
     }

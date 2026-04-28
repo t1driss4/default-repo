@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubmitQuizDto } from './dto/submit-quiz.dto';
@@ -10,7 +11,22 @@ import { SubmitQuizDto } from './dto/submit-quiz.dto';
 export class QuizService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getQuiz(quizId: string) {
+  private async resolveQuizCourseId(quiz: {
+    courseId: string | null;
+    chapterId: string | null;
+  }): Promise<string | null> {
+    if (quiz.courseId) return quiz.courseId;
+    if (quiz.chapterId) {
+      const chapter = await this.prisma.chapter.findUnique({
+        where: { id: quiz.chapterId },
+        select: { courseId: true },
+      });
+      return chapter?.courseId ?? null;
+    }
+    return null;
+  }
+
+  async getQuiz(userId: string, quizId: string) {
     const quiz = await this.prisma.quiz.findUnique({
       where: { id: quizId },
       include: {
@@ -34,6 +50,19 @@ export class QuizService {
       throw new NotFoundException('Quiz not found');
     }
 
+    const courseId = await this.resolveQuizCourseId(quiz);
+    if (!courseId) {
+      throw new ForbiddenException('Quiz is not associated with a course');
+    }
+
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+    });
+
+    if (!enrollment) {
+      throw new ForbiddenException('You must be enrolled to access this quiz');
+    }
+
     return {
       success: true,
       data: quiz,
@@ -41,7 +70,6 @@ export class QuizService {
   }
 
   async submitQuiz(userId: string, quizId: string, dto: SubmitQuizDto) {
-    // Get quiz with questions and options (including isCorrect)
     const quiz = await this.prisma.quiz.findUnique({
       where: { id: quizId },
       include: {
@@ -55,6 +83,19 @@ export class QuizService {
 
     if (!quiz) {
       throw new NotFoundException('Quiz not found');
+    }
+
+    const courseId = await this.resolveQuizCourseId(quiz);
+    if (!courseId) {
+      throw new ForbiddenException('Quiz is not associated with a course');
+    }
+
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+    });
+
+    if (!enrollment) {
+      throw new ForbiddenException('You must be enrolled to submit this quiz');
     }
 
     // Build a map of questionId -> correct options
@@ -96,7 +137,6 @@ export class QuizService {
     );
     const passed = score >= quiz.passingScore;
 
-    // Save quiz attempt
     const attempt = await this.prisma.quizAttempt.create({
       data: {
         userId,

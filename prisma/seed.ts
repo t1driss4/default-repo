@@ -220,8 +220,6 @@ async function main() {
   });
 
   console.log('✅ Seed complete');
-  console.log('   alice@scriptverse.dev / Alice1234! (FORMATEUR)');
-  console.log('   bob@scriptverse.dev   / Bob12345!  (APPRENANT)');
 }
 
 main()

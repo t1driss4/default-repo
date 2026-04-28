@@ -10,8 +10,11 @@ export class QuizController {
   constructor(private readonly quizService: QuizService) {}
 
   @Get(':id')
-  async getQuiz(@Param('id') quizId: string) {
-    return this.quizService.getQuiz(quizId);
+  async getQuiz(
+    @GetUser('id') userId: string,
+    @Param('id') quizId: string,
+  ) {
+    return this.quizService.getQuiz(userId, quizId);
   }
 
   @Post(':id/submit')

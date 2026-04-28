@@ -54,6 +54,7 @@ model User {
   enrollments    Enrollment[]
   progresses     Progress[]
   quizAttempts   QuizAttempt[]
+  reviews        Review[]
 
   @@map("users")
 }
@@ -206,7 +207,8 @@ model Review {
   comment   String?
   createdAt DateTime @default(now())
 
-  course Course @relation(fields: [courseId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
   @@map("reviews")

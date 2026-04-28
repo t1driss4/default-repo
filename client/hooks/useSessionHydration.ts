@@ -6,31 +6,30 @@ import api from '@/lib/api';
 import type { User } from '@/types/course.types';
 
 /**
- * Verifies the persisted access token against GET /auth/me on first mount.
- * Keeps the Zustand user object fresh after a page reload.
- * If the token is expired but a refresh token exists, the axios interceptor
- * in api.ts handles the rotation automatically.
+ * On first mount, if the user was previously authenticated (persisted flag),
+ * call GET /auth/me to rehydrate the user profile and refresh the access token.
+ * The axios interceptor in api.ts handles 401 → refresh token rotation automatically.
  */
 export function useSessionHydration() {
-  const { accessToken, isAuthenticated, login, logout } = useAuthStore();
+  const { isAuthenticated, login, logout } = useAuthStore();
   const hydrated = useRef(false);
 
   useEffect(() => {
     if (hydrated.current) return;
     hydrated.current = true;
 
-    if (!accessToken || !isAuthenticated) return;
+    if (!isAuthenticated) return;
 
     api
       .get<{ success: boolean; data: User }>('/auth/me')
       .then(({ data }) => {
         if (data.success && data.data) {
+          const { accessToken } = useAuthStore.getState();
           const refreshToken = localStorage.getItem('refreshToken') ?? '';
-          login(accessToken, refreshToken, data.data);
+          login(accessToken ?? '', refreshToken, data.data);
         }
       })
       .catch(() => {
-        // 401 or network failure after interceptor retries → clear session
         logout();
       });
   }, []);

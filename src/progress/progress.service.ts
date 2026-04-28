@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -10,13 +14,26 @@ export class ProgressService {
     chapterId: string,
     completed: boolean,
   ) {
-    // Verify chapter exists
+    // Verify chapter exists and get courseId
     const chapter = await this.prisma.chapter.findUnique({
       where: { id: chapterId },
     });
 
     if (!chapter) {
       throw new NotFoundException('Chapter not found');
+    }
+
+    // Verify user is enrolled in the course containing this chapter
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: { userId, courseId: chapter.courseId },
+      },
+    });
+
+    if (!enrollment) {
+      throw new ForbiddenException(
+        'You must be enrolled to track progress',
+      );
     }
 
     // Upsert progress record
