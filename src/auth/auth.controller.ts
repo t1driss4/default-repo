@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -61,5 +62,17 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.email);
+  }
+
+  /** Return the authenticated user's profile (id, email, role) */
+  @UseGuards(JwtGuard)
+  @Get('me')
+  @HttpCode(HttpStatus.OK)
+  me(
+    @GetUser('id') id: string,
+    @GetUser('email') email: string,
+    @GetUser('role') role: Role,
+  ) {
+    return { success: true, data: { id, email, role } };
   }
 }
